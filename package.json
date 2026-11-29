@@ -1,0 +1,23 @@
+{
+  "name": "llm-coding-compare",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Compare coding ability (Python / TypeScript / Java) across Claude Opus 5.5 and Gemini 4 Argon / Carbon on Vertex AI, with LLM-as-judge scoring by Opus 5.5",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev:server": "npm run dev -w server",
+    "dev:client": "npm run dev -w client",
+    "build": "npm run build -w server && npm run build -w client",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w client"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.5"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
