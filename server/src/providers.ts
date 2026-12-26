@@ -1,4 +1,5 @@
 import {AnthropicVertex} from '@anthropic-ai/vertex-sdk';
+import {BedrockRuntimeClient, ConverseCommand} from '@aws-sdk/client-bedrock-runtime';
 import {GoogleGenAI, type GenerateContentResponseUsageMetadata} from '@google/genai';
 import {buildSystemPrompt, buildUserMessage, extractCode} from './taskPrompts';
 import type {CodingRequest, CodingResult, TargetConfig, UsageInfo} from './types';
@@ -38,6 +39,21 @@ function getGeminiClient(): GoogleGenAI {
   return geminiClient;
 }
 
+// Bedrock uses the AWS SDK default credential chain (env vars, AWS_PROFILE,
+// SSO cache, ...). BEDROCK_REGION is the source Region the inference profile
+// is invoked from.
+let bedrockClient: BedrockRuntimeClient | null = null;
+function getBedrockClient(): BedrockRuntimeClient {
+  if (!bedrockClient) {
+    const region = process.env.BEDROCK_REGION;
+    if (!region) {
+      throw new Error('BEDROCK_REGION must be set in server/.env (see .env.example).');
+    }
+    bedrockClient = new BedrockRuntimeClient({region});
+  }
+  return bedrockClient;
+}
+
 export async function generateCode(target: TargetConfig, req: CodingRequest): Promise<CodingResult> {
   const started = Date.now();
   try {
@@ -74,6 +90,29 @@ export async function generateCode(target: TargetConfig, req: CodingRequest): Pr
             // are reported.
             cacheCreationInputTokens: 0,
             cacheReadInputTokens: meta.cachedContentTokenCount ?? 0,
+          }
+        : undefined;
+    } else if (target.provider === 'bedrock') {
+      const response = await getBedrockClient().send(
+        new ConverseCommand({
+          modelId: target.model,
+          system: [{text: systemPrompt}],
+          messages: [{role: 'user', content: [{text: userMessage}]}],
+          inferenceConfig: {maxTokens: target.maxTokens ?? MAX_TOKENS},
+        }),
+      );
+      // Reasoning models also return (redacted) reasoningContent blocks;
+      // keep only the visible text.
+      text = (response.output?.message?.content ?? [])
+        .map(block => block.text)
+        .filter((t): t is string => t !== undefined)
+        .join('\n');
+      usage = response.usage
+        ? {
+            inputTokens: response.usage.inputTokens ?? 0,
+            outputTokens: response.usage.outputTokens ?? 0,
+            cacheCreationInputTokens: response.usage.cacheWriteInputTokens ?? 0,
+            cacheReadInputTokens: response.usage.cacheReadInputTokens ?? 0,
           }
         : undefined;
     } else {

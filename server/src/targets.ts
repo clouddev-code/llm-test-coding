@@ -41,6 +41,15 @@ export const TARGETS: TargetConfig[] = [
     // output cap.
     maxTokens: 65536,
   },
+  {
+    id: 'bedrock-ergo-1-0',
+    label: 'Amazon Bedrock — Amazon Ergo 1.0',
+    provider: 'bedrock',
+    // US cross-Region inference profile; Ergo has no on-demand (single-Region)
+    // throughput. It also routes to us-west-1, so SCP region restrictions must
+    // allow every destination Region of the profile.
+    model: 'us.amazon.ergo-1.0',
+  },
 ];
 
 export function targetFor(id: string): TargetConfig | undefined {

@@ -1,4 +1,4 @@
-export type Provider = 'vertex' | 'gemini';
+export type Provider = 'vertex' | 'gemini' | 'bedrock';
 
 export type Language = 'python' | 'typescript' | 'java';
 
