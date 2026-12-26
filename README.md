@@ -1,10 +1,10 @@
-# コーディング能力比較 — Claude Opus 5.5 vs Gemini 4 Argon / Carbon / Neon / Hydrogen
+# コーディング能力比較 — Claude Opus 5.5 vs Gemini 4 Argon / Carbon / Neon / Hydrogen vs Amazon Ergo 1.0
 
 [llm-test-writing](../llm-test-writing)（文章能力比較アプリ）と同じ構成
 （Node.js/Express + Vite/React）を流用し、文章生成の代わりに
 **Python / TypeScript / Java のコーディング能力** を比較するアプリです。
 
-同じ指示（と任意の既存コード）を Vertex AI 上の5モデルに並行して送り、
+同じ指示（と任意の既存コード）を Vertex AI 上の5モデルと Amazon Bedrock 上の1モデルに並行して送り、
 生成コードを横並びで比較します。生成後は **Claude Opus 5.5** による
 LLM-as-judge の自動採点（正確性・可読性・言語らしさ・堅牢性の4観点）も実行できます。
 
@@ -19,8 +19,9 @@ LLM-as-judge の自動採点（正確性・可読性・言語らしさ・堅牢�
 | `gemini-4-carbon-high` | `gemini-4-carbon` | Google Gen AI SDK、`thinkingLevel: HIGH` |
 | `gemini-4-neon-high` | `gemini-4-neon` | Google Gen AI SDK、`thinkingLevel: HIGH` |
 | `gemini-4-hydrogen-xhigh` | `gemini-4-hydrogen` | Google Gen AI SDK（3.3.0 以上）、`thinkingLevel: XHIGH`、出力上限 65536 |
+| `bedrock-ergo-1-0` | `us.amazon.ergo-1.0` | AWS SDK v3 の Converse API。US クロスリージョン推論プロファイル |
 
-いずれも `global` ロケーションです。生成時の `max_tokens` は既定で 16384 で、
+Vertex AI のモデルはいずれも `global` ロケーションです。生成時の `max_tokens` は既定で 16384 で、
 Hydrogen だけ 65536 にしています（Gemini の思考トークンもこの上限に含まれます。
 xhigh は思考だけで 32K トークン以上使うことがあるためです）。
 Gemini はストリーミングで呼び出します（Vertex AI のサーバー側上限が unary 10 分・ストリーミング 20 分のため）。
@@ -56,6 +57,15 @@ API は `http://localhost:8791`、クライアントは `http://localhost:5176` 
 `gcloud auth application-default login` を一度実行し、`server/.env` に
 `VERTEX_PROJECT_ID` / `VERTEX_REGION` を設定します。Claude も Gemini も
 同じプロジェクト・リージョン・ADC を使います。
+
+Bedrock（Ergo）は AWS SDK のデフォルト認証チェーンを使います。`aws login` 済みの
+`default` プロファイル、または `npm run dev` を実行するシェルで export した
+`AWS_ACCESS_KEY_ID` などが使われます。呼び出し元リージョンは `server/.env` の
+`BEDROCK_REGION`（既定 `us-east-1`）です。
+
+`us.amazon.ergo-1.0` は us-east-1 / us-east-2 / **us-west-1** / us-west-2 に振り分けられます。
+SCP でリージョンを制限している場合は、us-west-1 も許可しておく必要があります。
+許可していないと、us-west-1 に振り分けられたときだけ断続的に `AccessDeniedException` になります。
 
 ## LLM-as-judge（Opus 5.5）
 
